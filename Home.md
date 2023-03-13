@@ -6,7 +6,11 @@ Dagger is an **object-oriented**, **data-driven**, modular 2D game engine. It wa
 
 ## Installation
 
-**Step 1.** Clone the repo using `git clone https://github.com/gavrilovmiroslav/dagger-2023.git --recursive` to also clone and initialize the git submodules.
+**Step 1.** Clone the repo using...
+
+`git clone https://github.com/gavrilovmiroslav/dagger-2023.git --recursive`
+
+...to also clone and initialize the git submodules.
 
 **Step 2.** Go into the `<dagger_root>/tools/Scripts` folder and run `install.bat` (Windows) or `install.sh` (Linux).
 
