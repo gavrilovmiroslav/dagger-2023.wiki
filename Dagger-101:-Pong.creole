@@ -338,3 +338,11 @@ struct CollisionSignal {
     ecs::Entity pad;       // NEW
 };
 ```
+When we dispatch a new signal, we need to feed this info in now, so let's go to the `PhysicsSystem` and make it so:
+
+```cpp
+if (intersects(pad.xy, pos.xy, 16))
+{
+    emit(CollisionSignal{ player_entity, ball_entity });
+}
+```
