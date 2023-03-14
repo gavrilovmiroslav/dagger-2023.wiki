@@ -201,4 +201,140 @@ Pong()
     engine.use<PlayerControlsSystem>();
 }
 ```
-When you run the game now, try out your controls. I think they should lead to player movements!
+When you run the game now, try out your controls. They should lead to player movements!
+
+## Ball Movement
+
+Our ball needs to hold a 2D vector representing its speed.
+
+```cpp
+struct Ball
+{
+    geometry::Vec2 speed;
+};
+```
+We can directly move onto our `BallMovementSystem`, where we're doing the same thing as above but instead of `Player` and `KeyBindings`, we're using `Ball`:
+
+```cpp
+struct BallMovementSystem
+	: public ecs::System
+	, public MutAccessGroupStorage<Ball, Position>
+{
+	void on_tick() override
+	{
+		for (auto&& [entity, ball, pos] : access_storage().each())
+		{
+			pos.xy += ball.speed * Time::delta_time();
+		}
+	}
+};
+```
+We need to now fix two things: first, we need to actually add the `Ball` parameters to the spawned entity:
+
+```cpp
+auto ball = spawn()
+    .with<Sprite>(ecs::no_entity)
+    .with<SpriteAnimation>(Spritesheet::get_by_name("pong/ball"))
+    .with<Position>(geometry::Vec2{ 300, 100 })
+    .with<Visibility>(true)
+    .with<Ball>(geometry::Vec2{ 100, 0 })        // NEW!
+    .done();
+```
+Secondly, let's add the `BallMovementSystem` to the `Pong` constructor:
+
+```cpp
+Pong()
+{
+    auto& engine = Engine::get_instance();
+    engine.use<PlayerControlsSystem>();
+    engine.use<BallMovementSystem>();
+}
+```
+Running now, we should see the ball (slowly) move towards the right. It will, however, pass through everything and exit the screen. We need some...
+
+## Physics
+
+With physics, we will be using signal dispatching, but first we need to add the component that will serve as our signals:
+
+```cpp
+struct CollisionSignal {};     // EMPTY FOR NOW!
+```
+The system dealing with this has it in its signature:
+
+```cpp
+struct PhysicsSystem
+	: public ecs::System
+	, public AccessGroupStorage<Player, Position>
+	, public AccessGroupStorage<Ball, Position>
+	, public SignalEmitter<CollisionSignal>      // NEW!
+{
+	using QueryPlayers = AccessGroupStorage<Player, Position>;
+	using QueryBalls = AccessGroupStorage<Ball, Position>;
+}
+```
+We will need a method to intersect our pad and our ball, meaning that we want to look into [AABB collisions](https://en.wikipedia.org/wiki/Minimum_bounding_box#Axis-aligned_minimum_bounding_box). Here's a simple implementation of such a method:
+
+```cpp
+Bool intersects(const geometry::Vec2& pad_center, const geometry::Vec2& ball_center)
+{
+    static constexpr const int pad_width = 11;
+    static constexpr const int pad_height = 32;
+    static constexpr const int ball_radius = 16;
+
+    const geometry::Vec2 circle_distance{
+        abs(ball_center.x - pad_center.x),
+        abs(ball_center.y - pad_center.y)
+    };
+
+    if (circle_distance.x > (pad_width + ball_radius)) { return false; }
+    if (circle_distance.y > (pad_height + ball_radius)) { return false; }
+
+    if (circle_distance.x <= pad_width) { return true; }
+    if (circle_distance.y <= pad_height) { return true; }
+
+    const auto dx = circle_distance.x - pad_width;
+    const auto dy = circle_distance.y - pad_height;
+    const auto corner_distance = dx * dx + dy * dy;
+
+    return corner_distance <= ball_radius * ball_radius;
+}
+```
+With that, we can write our `on_tick` too:
+
+```cpp
+void on_tick() override
+{
+    for (auto&& [ball_entity, ball, pos] : QueryBalls::access_storage().each())
+    {
+        for (auto&& [player_entity, pad] : QueryPlayers::access_storage().each())
+        {
+            if (intersects(pad.xy, pos.xy))
+            {
+                emit(CollisionSignal{});
+            }
+        }
+    }
+}
+```
+If we add a quick `printf`, we can make sure that the system actually works, and our collisions are happening! Great, now we need to reflect the balls back. This is a part of their movement, so we should put it in that system. We'll make it aware of the `CollisionSignal` by making the system a `SignalProcessor`. It has a virtual member function `virtual void process_signal(T& signal)` that we will fill in.
+
+```cpp
+struct BallMovementSystem
+    : public ecs::System
+    , public MutAccessGroupStorage<Ball, Position>
+    , public SignalProcessor<CollisionSignal>       // NEW!
+{
+    virtual void process_signal(CollisionSignal& signal)
+    {}
+    
+    // REST HERE
+}
+```
+When we receive an event, our system doesn't really have a way to react to a single ball (given that we queried all the components!). We need that entity in the signal, so let's add it:
+
+```cpp
+struct CollisionSignal {
+    ecs::Entity ball;      // NEW
+    ecs::Entity pad;       // NEW
+};
+```
