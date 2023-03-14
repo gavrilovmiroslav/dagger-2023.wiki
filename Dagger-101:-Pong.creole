@@ -257,7 +257,7 @@ Running now, we should see the ball (slowly) move towards the right. It will, ho
 With physics, we will be using signal dispatching, but first we need to add the component that will serve as our signals:
 
 ```cpp
-struct CollisionSignal {};     // EMPTY FOR NOW!
+struct PadCollisionSignal {};     // EMPTY FOR NOW!
 ```
 The system dealing with this has it in its signature:
 
@@ -266,7 +266,7 @@ struct PhysicsSystem
 	: public ecs::System
 	, public AccessGroupStorage<Player, Position>
 	, public AccessGroupStorage<Ball, Position>
-	, public SignalEmitter<CollisionSignal>      // NEW!
+	, public SignalEmitter<PadCollisionSignal>      // NEW!
 {
 	using QueryPlayers = AccessGroupStorage<Player, Position>;
 	using QueryBalls = AccessGroupStorage<Ball, Position>;
@@ -310,21 +310,21 @@ void on_tick() override
         {
             if (intersects(pad.xy, pos.xy))
             {
-                emit(CollisionSignal{});
+                emit(PadCollisionSignal{});
             }
         }
     }
 }
 ```
-If we add a quick `printf`, we can make sure that the system actually works, and our collisions are happening! Great, now we need to reflect the balls back. This is a part of their movement, so we should put it in that system. We'll make it aware of the `CollisionSignal` by making the system a `SignalProcessor`. It has a virtual member function `virtual void process_signal(T& signal)` that we will fill in.
+If we add a quick `printf`, we can make sure that the system actually works, and our collisions are happening! Great, now we need to reflect the balls back. This is a part of their movement, so we should put it in that system. We'll make it aware of the `PadCollisionSignal` by making the system a `SignalProcessor`. It has a virtual member function `virtual void process_signal(T& signal)` that we will fill in.
 
 ```cpp
 struct BallMovementSystem
     : public ecs::System
     , public MutAccessGroupStorage<Ball, Position>
-    , public SignalProcessor<CollisionSignal>       // NEW!
+    , public SignalProcessor<PadCollisionSignal>       // NEW!
 {
-    virtual void process_signal(CollisionSignal& signal)
+    virtual void process_signal(PadCollisionSignal& signal)
     {}
     
     // REST HERE
@@ -333,7 +333,7 @@ struct BallMovementSystem
 When we receive an event, our system doesn't really have a way to react to a single ball (given that we queried all the components!). We need that entity in the signal, so let's add it:
 
 ```cpp
-struct CollisionSignal {
+struct PadCollisionSignal {
     ecs::Entity ball;      // NEW
     ecs::Entity pad;       // NEW
 };
@@ -343,6 +343,31 @@ When we dispatch a new signal, we need to feed this info in now, so let's go to 
 ```cpp
 if (intersects(pad.xy, pos.xy, 16))
 {
-    emit(CollisionSignal{ player_entity, ball_entity });
+    emit(PadCollisionSignal{ player_entity, ball_entity });
 }
 ```
+With that done, we have to now fetch our component by id, which has its own accessor, and then we can finish the BallMovementSystem.
+
+```cpp
+struct BallMovementSystem
+    : public ecs::System
+    , public MutAccessGroupStorage<Ball, Position>
+    , public MutAccessComponentById<Ball>             // NEW!
+    , public SignalProcessor<PadCollisionSignal>
+{
+    virtual void process_signal(PadCollisionSignal& signal)
+    {
+        auto& ball = MutAccessComponentById<Ball>::get(signal.ball);
+        ball.speed.x *= -1;
+    }
+
+    void on_tick() override
+    {
+        for (auto&& [entity, ball, pos] : access_storage().each())
+        {
+            pos.xy += ball.speed * Time::delta_time();
+        }
+    }
+};
+```
+The basics of the game are now there! The pads work, but the ball is quite boring. Let's see what we can do about that...
