@@ -194,3 +194,13 @@ void on_tick() override
     }
 }
 ```
+With systems, all the logic we have is working _for all entities_ that satisfy some criteria, and this simplifies the logic greatly! Let's add this system in, in the constructor of `Pong`:
+
+```cpp
+Pong()
+{
+    auto& engine = Engine::get_instance();
+    engine.use<PlayerControlsSystem>();
+}
+```
+When you run the game now, try out your controls. I think they should lead to player movements!
