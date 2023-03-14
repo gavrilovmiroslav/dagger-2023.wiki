@@ -111,30 +111,30 @@ sprites:
 We have all of our data setup now, so we can reach for it from the code:
 
 ```cpp
-    auto player_left = spawn()
-        .with<Player>()
-        .with<Sprite>(ecs::no_entity)
-        .with<SpriteAnimation>(Spritesheet::get_by_name("pong/pad"))
-        .with<Position>(geometry::Vec2{ 50, 300 })
-        .with<Visibility>(true)
-        .with<KeyBindings>(KeyCode::KEY_W, KeyCode::KEY_S)
-        .done();
+auto player_left = spawn()
+    .with<Player>()
+    .with<Sprite>(ecs::no_entity)
+    .with<SpriteAnimation>(Spritesheet::get_by_name("pong/pad"))
+    .with<Position>(geometry::Vec2{ 50, 300 })
+    .with<Visibility>(true)
+    .with<KeyBindings>(KeyCode::KEY_W, KeyCode::KEY_S)
+    .done();
 
-    auto player_right = spawn()
-        .with<Player>()
-        .with<Sprite>(ecs::no_entity)
-        .with<SpriteAnimation>(Spritesheet::get_by_name("pong/pad"))
-        .with<Position>(geometry::Vec2{ 750, 300 })
-        .with<Visibility>(true)
-        .with<KeyBindings>(KeyCode::KEY_UP, KeyCode::KEY_DOWN)
-        .done();
+auto player_right = spawn()
+    .with<Player>()
+    .with<Sprite>(ecs::no_entity)
+    .with<SpriteAnimation>(Spritesheet::get_by_name("pong/pad"))
+    .with<Position>(geometry::Vec2{ 750, 300 })
+    .with<Visibility>(true)
+    .with<KeyBindings>(KeyCode::KEY_UP, KeyCode::KEY_DOWN)
+    .done();
 
-    auto ball = spawn()
-        .with<Sprite>(ecs::no_entity)
-        .with<SpriteAnimation>(Spritesheet::get_by_name("pong/ball"))
-        .with<Position>(geometry::Vec2{ 300, 100 })
-        .with<Visibility>(true)
-        .done();
+auto ball = spawn()
+    .with<Sprite>(ecs::no_entity)
+    .with<SpriteAnimation>(Spritesheet::get_by_name("pong/ball"))
+    .with<Position>(geometry::Vec2{ 300, 100 })
+    .with<Visibility>(true)
+    .done();
 ```
 Running the game now, you should see something like this:
 
