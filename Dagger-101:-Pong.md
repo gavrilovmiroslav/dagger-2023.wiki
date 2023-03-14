@@ -28,7 +28,6 @@ struct Pong : public Game
 {
     Pong()
     {
-        auto& engine = Engine::get_instance();
     }
 
     void on_start() override
@@ -45,8 +44,7 @@ int main(int argc, char* argv[])
     engine.configure("dagger.ini", argc, argv);
     engine.setup<Default2D>();
 
-    // we only need to create an object here for it to connect to the game instance
-    Pong pong;
+    Pong pong; // << important!
     engine.run();
 
     return 0;
