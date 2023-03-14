@@ -53,7 +53,7 @@ int main(int argc, char* argv[])
 }
 ```
 
-## Startup
+## Startup and Data
 
 We should now fill up the `on_start` member function of the `Pong` class. It needs to setup our starting scene and state.
 
@@ -147,3 +147,50 @@ Running the game now, you should see something like this:
 We never issued a render call, so what happened to change our output?
 
 The engine already has a number of systems working in the background, just waiting for your data to be packed in a proper way. For example, the sprite rendering system is waiting for any object that has a `Position`, `Sprite`, and `Visibility` component. As soon as all three are present, the camera is rolling!
+
+## Player Controls
+
+```cpp
+struct PlayerControlsSystem
+	: public ecs::System
+{};
+```
+To get the player controls to work, we need to work at the intersection of `Players`, `KeyBindings` that they use and the `Position` of their pads. We need to add that **access** to our system:
+
+```cpp
+struct PlayerControlsSystem
+	: public ecs::System
+        , public MutAccessGroupStorage<Player, KeyBindings, Position>
+{};
+```
+We will be checking for whether the keys are pressed _every frame_, for which the systems have a useful method to fill, called `on_tick`. We need to fetch the current `KeyState`, and then loop through all the queried tuples:
+
+```cpp
+void on_tick() override
+{
+    const auto& keys = KeyState::get();
+    for (auto&& [entity, bindings, pos] : access_storage().each())
+    {
+    }
+}
+```
+Inside the loop, we'll take care of checking for the player's up and down key, and moving the pad around:
+
+```cpp
+void on_tick() override
+{
+    const auto& keys = KeyState::get();
+    for (auto&& [entity, bindings, pos] : access_storage().each())
+    {
+        auto dy = 200.0f * Time::delta_time();
+        if (keys.is_down(bindings.up))
+	{
+	    pos.xy.y -= dy;
+	}
+	else if (keys.is_down(bindings.down))
+	{
+	    pos.xy.y += dy;
+	}
+    }
+}
+```
